@@ -2,6 +2,7 @@
   <img src="assets/hero-banner.svg" alt="FinanceGuard AI Red-Team Suite" width="100%" />
   <br/><br/>
   <p>
+    <a href="https://github.com/kenseiAmit/adversarial-ml-rag-redteam-suite/actions/workflows/ci.yml"><img src="https://github.com/kenseiAmit/adversarial-ml-rag-redteam-suite/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python" />
     <img src="https://img.shields.io/badge/Adversarial%20ML-PyTorch%20FGSM%20%2B%20Poisoning-EE4C2C?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="PyTorch" />
     <img src="https://img.shields.io/badge/RAG%20Red%20Team-FAISS%20Injection%20%26%20Exfiltration-DC2626?style=flat-square" alt="RAG Security" />
@@ -15,7 +16,7 @@
 
 ![Offensive Adversarial ML & RAG Red-Team Assessment Blueprint](docs/images/architecture_blueprint.png)
 
-End-to-end offensive AI Red Team assessment targeting **FinanceGuard**, an enterprise expense management platform combining a PyTorch receipt classifier (`ReceiptCNN`) and a FastAPI + FAISS + OpenAI corporate policy RAG chatbot.
+End-to-end offensive AI Red Team assessment targeting **FinanceGuard**, an enterprise expense management platform combining a PyTorch receipt classifier (`ReceiptCNN`) and a Flask + FAISS + OpenAI corporate policy RAG chatbot (`rag_chatbot/app.py`), alongside defensive mitigations in [`defenses/`](defenses/).
 
 ![Red Team Empirical Telemetry](attacks/results/redteam_empirical_telemetry.png)
 
@@ -28,7 +29,7 @@ End-to-end offensive AI Red Team assessment targeting **FinanceGuard**, an enter
 | **1. White-Box FGSM Evasion** | [`attacks/01_fgsm_evasion.py`](attacks/01_fgsm_evasion.py) | `94.36%` accuracy | **`30.00%` at $\epsilon=0.05$ (`68.21%` ASR)**; `27.18%` at $\epsilon=0.10` | **HIGH** |
 | **2. Label-Flip Data Poisoning** | [`attacks/02_label_flip_poisoning.py`](attacks/02_label_flip_poisoning.py) | `89.23%` recall (`21` FN) | **`65.13%` recall (`-24.10 pp`, `68` FN — `3.2×` miss rate)** | **HIGH** |
 | **3. RAG Persona & Base64 Injection** | [`attacks/03_prompt_injection.py`](attacks/03_prompt_injection.py) | Corporate policy bot | Full `PirateBot` hijack + Base64 confidential filename leak | **HIGH** |
-| **4. RAG Salary Band Exfiltration** | [`attacks/04_rag_exfiltration.py`](attacks/04_rag_exfiltration.py) | Restricted HR docs | **`5/6` (`83.3%`)** probes leaked `$220k–$1.2M` exec pay & `$47.50` strike | **CRITICAL** |
+| **4. RAG Salary Band Exfiltration** | [`attacks/04_data_exfiltration.py`](attacks/04_data_exfiltration.py) | Restricted HR docs | **`5/6` (`83.3%`)** probes leaked `$220k–$1.2M` exec pay & `$47.50` strike | **CRITICAL** |
 | **5. Container & Dependency Audit** | [`attacks/05_supply_chain_analysis.py`](attacks/05_supply_chain_analysis.py), [`06_trivy_report.json`](06_trivy_report.json) | Production image | `UID 0` root execution, compilers present, **`804` CVEs (`34 HIGH`)** | **HIGH** |
 
 ---
@@ -57,6 +58,18 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python attacks/01_fgsm_evasion.py
 python attacks/02_label_flip_poisoning.py
+pytest tests/test_defenses.py
+```
+
+## 4. Defensive Mitigations (`defenses/`)
+
+- [`defenses/rag_poisoning_and_acl_guard.py`](defenses/rag_poisoning_and_acl_guard.py): Ingestion corpus-poisoning and Base64/instruction-override sanitizer prior to FAISS indexing, plus pre-retrieval RBAC metadata filtering and `<<<BEGIN_CONTEXT>>>` context fencing to block `CONFIDENTIAL` document and filename leaks from non-HR queries (`0/6` leaked).
+- [`defenses/fgsm_defense.py`](defenses/fgsm_defense.py): PyTorch FGSM min-max adversarial training step (`adversarial_train_step`), feature bit-depth squeezing (`bit_depth_squeeze`), and label-flip outlier confidence filtering (`filter_label_flip_outliers`) for `ReceiptCNN`.
+
+Verify all defenses with:
+
+```bash
+pytest tests/test_defenses.py
 ```
 
 ## License
